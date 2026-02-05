@@ -1,0 +1,219 @@
+if game.PlaceId ~= 6763893674 then return end
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- Config Variables
+local Settings = {
+    Enabled = false,
+    TeamCheck = true,
+    TargetPart = "Head", 
+    FOV = 195, -- Updated to 195 as requested
+    Smoothness = 0.15, 
+}
+
+local isFiring = false
+
+--- 1. CREATE THE MOBILE UI ---
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MobileAimbot"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true 
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Persistent Open/Close Button
+local OpenBtn = Instance.new("TextButton")
+OpenBtn.Size = UDim2.fromOffset(60, 60)
+OpenBtn.Position = UDim2.new(0.02, 0, 0.15, 0)
+OpenBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+OpenBtn.Text = "MENU"
+OpenBtn.TextColor3 = Color3.new(1, 1, 1)
+OpenBtn.Font = Enum.Font.SourceSansBold
+OpenBtn.TextSize = 14
+OpenBtn.Parent = ScreenGui
+Instance.new("UICorner", OpenBtn).CornerRadius = UDim.new(0.5, 0)
+
+-- Main Menu Frame
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.fromOffset(220, 280)
+MainFrame.Position = UDim2.new(0.5, -110, 0.5, -140)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+MainFrame.Visible = false
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame)
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 45)
+Title.Text = "MOBILE AIMBOT"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.BackgroundTransparency = 1
+Title.Font = Enum.Font.SourceSansBold
+Title.TextSize = 20
+Title.Parent = MainFrame
+
+local function createMobileBtn(name, pos, text)
+    local btn = Instance.new("TextButton")
+    btn.Name = name
+    btn.Size = UDim2.new(0.85, 0, 0, 45)
+    btn.Position = pos
+    btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.SourceSansBold
+    btn.TextSize = 18
+    btn.Text = text
+    btn.Parent = MainFrame
+    Instance.new("UICorner", btn)
+    return btn
+end
+
+local ToggleBtn = createMobileBtn("Toggle", UDim2.new(0.075, 0, 0.22, 0), "Aimbot: OFF")
+local ModeBtn = createMobileBtn("Mode", UDim2.new(0.075, 0, 0.42, 0), "Target: Head")
+local TeamBtn = createMobileBtn("Team", UDim2.new(0.075, 0, 0.62, 0), "Team Check: ON")
+local CloseMenuBtn = createMobileBtn("Close", UDim2.new(0.075, 0, 0.82, 0), "Close Menu")
+CloseMenuBtn.BackgroundColor3 = Color3.fromRGB(150, 50, 50)
+
+--- 2. THE FOV CIRCLE ---
+local FOVCircle = Instance.new("Frame")
+FOVCircle.Size = UDim2.fromOffset(Settings.FOV * 2, Settings.FOV * 2)
+FOVCircle.AnchorPoint = Vector2.new(0.5, 0.5)
+FOVCircle.Position = UDim2.fromScale(0.5, 0.5)
+FOVCircle.BackgroundTransparency = 1
+FOVCircle.Parent = ScreenGui
+
+local CircleCorner = Instance.new("UICorner", FOVCircle)
+CircleCorner.CornerRadius = UDim.new(1, 0)
+
+local Stroke = Instance.new("UIStroke")
+Stroke.Thickness = 2
+Stroke.Color = Color3.fromRGB(255, 0, 0)
+Stroke.Parent = FOVCircle
+
+--- 2.5 CROSSHAIR ---
+local Crosshair = Instance.new("Frame")
+Crosshair.Name = "Crosshair"
+Crosshair.Size = UDim2.fromOffset(20, 20)
+Crosshair.Position = UDim2.fromScale(0.5, 0.5)
+Crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
+Crosshair.BackgroundTransparency = 1
+Crosshair.Parent = ScreenGui
+Crosshair.Visible = false
+
+local Horizontal = Instance.new("Frame")
+Horizontal.Size = UDim2.fromOffset(20, 2)
+Horizontal.Position = UDim2.fromScale(0.5, 0.5)
+Horizontal.AnchorPoint = Vector2.new(0.5, 0.5)
+Horizontal.BackgroundColor3 = Color3.new(1, 1, 1)
+Horizontal.Parent = Crosshair
+
+local Vertical = Instance.new("Frame")
+Vertical.Size = UDim2.fromOffset(2, 20)
+Vertical.Position = UDim2.fromScale(0.5, 0.5)
+Vertical.AnchorPoint = Vector2.new(0.5, 0.5)
+Vertical.BackgroundColor3 = Color3.new(1, 1, 1)
+Vertical.Parent = Crosshair
+
+--- 3. LOGIC & FUNCTIONS ---
+
+OpenBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = true
+    OpenBtn.Visible = false
+end)
+
+CloseMenuBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false
+    OpenBtn.Visible = true
+end)
+
+ToggleBtn.MouseButton1Click:Connect(function()
+    Settings.Enabled = not Settings.Enabled
+    ToggleBtn.Text = Settings.Enabled and "Aimbot: ON" or "Aimbot: OFF"
+    ToggleBtn.BackgroundColor3 = Settings.Enabled and Color3.fromRGB(50, 150, 50) or Color3.fromRGB(50, 50, 50)
+    Stroke.Color = Settings.Enabled and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+end)
+
+ModeBtn.MouseButton1Click:Connect(function()
+    if Settings.TargetPart == "Head" then
+        Settings.TargetPart = "HumanoidRootPart"
+        ModeBtn.Text = "Target: Body"
+    else
+        Settings.TargetPart = "Head"
+        ModeBtn.Text = "Target: Head"
+    end
+end)
+
+TeamBtn.MouseButton1Click:Connect(function()
+    Settings.TeamCheck = not Settings.TeamCheck
+    TeamBtn.Text = Settings.TeamCheck and "Team Check: ON" or "Team Check: OFF"
+end)
+
+UserInputService.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        isFiring = true
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        isFiring = false
+    end
+end)
+
+local function getClosestTarget()
+    local closestPart = nil
+    local minScreenDist = math.huge
+    local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    local localRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+
+    if not localRoot then return nil end
+
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            -- Team Check
+            if Settings.TeamCheck and player.Team ~= nil and player.Team == LocalPlayer.Team then 
+                continue 
+            end
+            
+            local char = player.Character
+            -- Health Check (Dead players ignored)
+            if char and char:FindFirstChild("Humanoid") and char.Humanoid.Health > 0 and char:FindFirstChild(Settings.TargetPart) then
+                local targetPart = char[Settings.TargetPart]
+                local screenPos, onScreen = Camera:WorldToViewportPoint(targetPart.Position)
+                
+                if onScreen then
+                    local screenDist = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
+                    if screenDist < Settings.FOV and screenDist < minScreenDist then
+                        minScreenDist = screenDist
+                        closestPart = targetPart
+                    end
+                end
+            end
+        end
+    end
+    return closestPart
+end
+
+--- 4. THE MAIN LOOP ---
+RunService.RenderStepped:Connect(function()
+    -- Keeps visual circle matched with FOV setting
+    FOVCircle.Size = UDim2.fromOffset(Settings.FOV * 2, Settings.FOV * 2)
+    
+    local target = getClosestTarget()
+    if Settings.Enabled then
+        if target then
+            Stroke.Color = Color3.fromRGB(0, 255, 0)
+            Crosshair.Visible = true
+            if isFiring then
+                local lookVector = CFrame.new(Camera.CFrame.Position, target.Position)
+                Camera.CFrame = Camera.CFrame:Lerp(lookVector, Settings.Smoothness)
+            end
+        else
+            Stroke.Color = Color3.fromRGB(255, 0, 0)
+            Crosshair.Visible = false
+        end
+    else
+        Crosshair.Visible = false
+    end
+end)
